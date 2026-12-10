@@ -1,5 +1,6 @@
 """SQLite + SQLAlchemy 2.0 engine setup with WAL mode and BEGIN IMMEDIATE transactions."""
 
+import os
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Generator
@@ -12,6 +13,16 @@ from app.config import get_settings
 
 class Base(DeclarativeBase):
     """Base class for all SQLAlchemy ORM models."""
+
+
+def _effective_database_url(database_url: str) -> str:
+    """Use /tmp for relative SQLite files when running on Vercel's read-only FS."""
+    if os.environ.get("VERCEL") == "1" and database_url.startswith("sqlite:///"):
+        raw_path = database_url.removeprefix("sqlite:///")
+        if raw_path not in ("", ":memory:") and not raw_path.startswith("/tmp"):
+            filename = Path(raw_path).name or "flood_relief.db"
+            return f"sqlite:////tmp/{filename}"
+    return database_url
 
 
 def _resolve_sqlite_dir(database_url: str) -> None:
@@ -30,7 +41,7 @@ def _resolve_sqlite_dir(database_url: str) -> None:
 
 def create_db_engine(database_url: str | None = None) -> Engine:
     """Create a SQLAlchemy Engine configured for safe concurrent SQLite writes."""
-    url = database_url or get_settings().database_url
+    url = _effective_database_url(database_url or get_settings().database_url)
     _resolve_sqlite_dir(url)
 
     is_sqlite = url.startswith("sqlite")
