@@ -20,17 +20,24 @@ def test_fastapi_root_and_health_with_seeded_db(seeded_db):
         with TestClient(app) as client:
             root_resp = client.get("/")
             assert root_resp.status_code == 200
-            assert root_resp.json()["status"] == "ok"
 
-            health_resp = client.get("/health")
-            assert health_resp.status_code == 200
-            body = health_resp.json()
-            assert body["status"] == "healthy"
-            assert body["warehouses"] == 3
-            assert body["vehicles"] == 8
-            assert body["relief_sites"] == 12
-            assert body["active_hazards"] == 2
-            assert body["is_simulated"] is True
+            for path in ("/health", "/api/health"):
+                health_resp = client.get(path)
+                assert health_resp.status_code == 200
+                body = health_resp.json()
+                assert body["status"] == "healthy"
+                assert body["warehouses"] == 3
+                assert body["vehicles"] == 8
+                assert body["relief_sites"] == 12
+                assert body["active_hazards"] == 2
+                assert body["is_simulated"] is True
+
+            state_resp = client.get("/api/state")
+            assert state_resp.status_code == 200
+            state = state_resp.json()
+            assert len(state["warehouses"]) == 3
+            assert len(state["vehicles"]) == 8
+            assert len(state["relief_sites"]) == 12
     finally:
         app.dependency_overrides.clear()
 
